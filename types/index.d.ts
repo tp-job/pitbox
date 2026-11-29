@@ -102,6 +102,8 @@ declare module 'claude-code' {
       plan: Shaped<Plan | null>
       written: Shaped<Phase[] | null>
       branches: Shaped<Branches | null>
+      switching: Shaped<string | null>
+      isWorking: Shaped<boolean>
     }
   }
 }

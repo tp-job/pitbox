@@ -43,7 +43,7 @@ Opens in the right-hand panel as a **Pitbox** tab (show the panel with **Ctrl+.*
 ⊙ and ⑂ in the band ask Claude to commit the changes or open a pull request, as if you had typed it; Claude still shows you what it does.
 
 
-- **Branches** of the project the session is open in: the current branch first, then the default, then the rest by last commit (up to 12). Each shows its last commit's age and subject and chips for its state: `default`, `in sync`, `↑n to push`, `↓n to pull`, `local only`, `remote deleted`, `merged`, and its pull request (`PR #n open`, `draft`, `merged`, `closed`). Sync is against the last fetch (Pitbox never fetches); pull requests come from `gh`, at most every 2 minutes.
+- **Branches** of the project the session is open in: the current branch first, then the default, then the rest by last commit (up to 12). Each shows its last commit's age and subject and chips for its state: `default`, `in sync`, `↑n to push`, `↓n to pull`, `local only`, `remote deleted`, `merged`, and its pull request (`PR #n open`, `draft`, `merged`, `closed`). Sync is against the last fetch (Pitbox never fetches); pull requests come from `gh`, at most every 2 minutes. **Switching:** each other branch has a ⇄ button (`switch` in a terminal). The first press asks, saying how many changed files would come along; the second runs `git switch`. It is refused while Claude is working, and git itself refuses to overwrite local changes.
 
 Where the phases come from, first match wins:
 

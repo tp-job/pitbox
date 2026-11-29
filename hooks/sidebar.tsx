@@ -361,6 +361,47 @@ async function refreshBranches($: EngineInterface, cwd: string): Promise<void> {
   await update($, branches, () => ({ defaultBranch, list }))
 }
 
+// Switching branches from the pane takes two presses: the first asks, the second switches.
+// It is refused while Claude is working, since a switch changes the files under its feet.
+const switching = atom({ plugin: 'pitbox', key: 'switching' } as const, null, { shape: 'switching-1' })
+const isWorking = atom({ plugin: 'pitbox', key: 'isWorking' } as const, false, { shape: 'isWorking-1' })
+
+async function askSwitch($: EngineInterface, name: string): Promise<void> {
+  if (await read($, isWorking)) {
+    $.ui.toast('Claude is working. Switch branches after this turn ends.')
+    return
+  }
+
+  await update($, switching, () => name)
+}
+
+async function switchBranch($: EngineInterface, name: string): Promise<void> {
+  await update($, switching, () => null)
+
+  if (await read($, isWorking)) {
+    $.ui.toast('Claude is working. Switch branches after this turn ends.')
+    return
+  }
+
+  const cwd = await $.session.cwd()
+
+  try {
+    // `git switch` takes a branch only, never a path, and refuses to overwrite local changes.
+    const ran = await $.process.run(['git', 'switch', name], { cwd })
+
+    if (ran.exitCode === 0) {
+      $.ui.toast(`Switched to ${name}`)
+    } else {
+      const why = ran.stderr.split('\n').find(line => line.trim() !== '') ?? 'git refused'
+      $.ui.toast(`Not switched: ${why}`)
+    }
+  } catch (error) {
+    $.ui.toast(`Not switched: ${String(error)}`)
+  }
+
+  await refresh($)
+}
+
 // What a branch row says: sync with its remote, merged or not, its pull request.
 function branchChips(b: BranchInfo, defaultBranch: string): BranchRow['chips'] {
   const chips: BranchRow['chips'] = []
@@ -438,11 +479,17 @@ export async function sidebarStart($: EngineInterface): Promise<void> {
 }
 
 export async function sidebarSubmit($: EngineInterface): Promise<void> {
+  await update($, isWorking, () => true)
+  await update($, switching, () => null)
   await update($, used, () => NO_USE)
 }
 
 // Only the main conversation's answers count: a subagent's report is not the plan.
 export async function sidebarComplete($: EngineInterface, answer: string, agentId: string | undefined): Promise<void> {
+  if (agentId === undefined) {
+    await update($, isWorking, () => false)
+  }
+
   if (agentId === undefined && typeof answer === 'string') {
     await keepWrittenPlan($, answer)
   }
@@ -498,6 +545,7 @@ export const register: Register = on => {
     const now = await $.clock.now()
     const { items, source, live } = await currentPlan($)
     const branchData = await read($, branches)
+    const pending = await read($, switching)
     const shown = (branchData?.list ?? []).slice(0, 12)
     const isTerminal = e.surface === 'terminal'
     const columns = Math.max(24, (e.props.bodyColumns ?? 44) - 4)
@@ -533,11 +581,39 @@ export const register: Register = on => {
             Branches · {branchData.list.length}
             {branchData.list.length > shown.length ? ` (newest ${shown.length})` : ''}
           </Text>
-          {isTerminal ? (
-            termBranches({ Box, Text }, branchList, now)
-          ) : (
-            <Svg source={branchRows(branchList, now)} alt={`Branches: ${shown.map(b => b.name).join(', ')}`} />
-          )}
+          {branchList.map(row => (
+            <Box key={`b-${row.name}`} flexDirection="column">
+              <Box alignItems="center" columnGap={1}>
+                <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                  {isTerminal ? (
+                    termBranches({ Box, Text }, [row], now)
+                  ) : (
+                    <Svg source={branchRows([row], now)} alt={`Branch ${row.name}`} />
+                  )}
+                </Box>
+                {!row.isCurrent && (
+                  <Button
+                    key={`switch-${row.name}`}
+                    label={isTerminal ? 'switch' : '⇄'}
+                    plain={isTerminal ? true : undefined}
+                    onPress={() => askSwitch($, row.name)}
+                  />
+                )}
+              </Box>
+              {pending === row.name && (
+                <Box flexDirection="column">
+                  <Text color="warning">
+                    Switch to {row.name}?
+                    {(snap?.changed ?? 0) > 0 ? ` ${snap?.changed} changed file(s) come along.` : ''}
+                  </Text>
+                  <Box columnGap={1}>
+                    <Button key="switch-yes" label="Switch" variant="primary" onPress={() => switchBranch($, row.name)} />
+                    <Button key="switch-no" label="Cancel" onPress={() => update($, switching, () => null)} />
+                  </Box>
+                </Box>
+              )}
+            </Box>
+          ))}
         </Box>
       )
 
