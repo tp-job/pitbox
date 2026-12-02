@@ -142,7 +142,9 @@ export type Gauge = {
   percent: number
   /** What is measured, after the percentage, such as "5h · resets in 4h 3m". */
   caption: string
-  icon: 'clock' | 'calendar' | 'stack'
+  icon: 'clock' | 'calendar' | 'stack' | 'ci'
+  /** A color of its own; absent, low is green and high red, as for usage. */
+  color?: string
 }
 
 function gaugeColor(percent: number): string {
@@ -155,6 +157,8 @@ function iconPath(kind: Gauge['icon'], cx: number, cy: number): string {
   if (kind === 'clock') return `<circle cx="${cx}" cy="${cy}" r="7" ${s}/><path d="M${cx} ${cy - 4} V${cy} l3 2" ${s}/>`
   if (kind === 'calendar')
     return `<rect x="${cx - 7}" y="${cy - 6}" width="14" height="13" rx="2.5" ${s}/><path d="M${cx - 7} ${cy - 1.5} H${cx + 7} M${cx - 3.5} ${cy - 8} V${cy - 4} M${cx + 3.5} ${cy - 8} V${cy - 4}" ${s}/>`
+
+  if (kind === 'ci') return `<path d="M${cx - 6} ${cy - 6} L${cx + 6} ${cy} L${cx - 6} ${cy + 6} Z" ${s}/>`
 
   return `<path d="M${cx - 7} ${cy - 4} L${cx} ${cy - 7.5} L${cx + 7} ${cy - 4} L${cx} ${cy - 0.5} Z M${cx - 7} ${cy + 0.5} L${cx} ${cy + 4} L${cx + 7} ${cy + 0.5} M${cx - 7} ${cy + 4.5} L${cx} ${cy + 8} L${cx + 7} ${cy + 4.5}" ${s}/>`
 }
@@ -174,7 +178,7 @@ export function gaugeRow(model: string, gauges: Gauge[]): string {
     const r = 17
     const cx = x + r + 4
     const length = 2 * Math.PI * r
-    const color = gaugeColor(pct)
+    const color = g.color ?? gaugeColor(pct)
 
     body.push(
       `<circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="${INK.track}"/>`,

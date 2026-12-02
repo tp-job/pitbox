@@ -361,6 +361,13 @@ async function refreshBranches($: EngineInterface, cwd: string): Promise<void> {
   await update($, branches, () => ({ defaultBranch, list }))
 }
 
+// Sections the person folded, by title; a press on a header folds or opens it.
+const collapsed = atom({ plugin: 'pitbox', key: 'collapsed' } as const, [], { shape: 'collapsed-1' })
+
+async function toggleSection($: EngineInterface, title: string): Promise<void> {
+  await update($, collapsed, list => (list.includes(title) ? list.filter(t => t !== title) : [...list, title]))
+}
+
 // Switching branches from the pane takes two presses: the first asks, the second switches.
 // It is refused while Claude is working, since a switch changes the files under its feet.
 const switching = atom({ plugin: 'pitbox', key: 'switching' } as const, null, { shape: 'switching-1' })
@@ -546,6 +553,17 @@ export const register: Register = on => {
     const { items, source, live } = await currentPlan($)
     const branchData = await read($, branches)
     const pending = await read($, switching)
+    const folded = await read($, collapsed)
+    // A section header: a button that folds the section, with the count beside it.
+    const header = (title: string, count: string) => (
+      <Button
+        key={`fold-${title}`}
+        label={`${folded.includes(title) ? '▸' : '▾'} ${title} · ${count}`}
+        plain
+        dimColor
+        onPress={() => toggleSection($, title)}
+      />
+    )
     const shown = (branchData?.list ?? []).slice(0, 12)
     const isTerminal = e.surface === 'terminal'
     const columns = Math.max(24, (e.props.bodyColumns ?? 44) - 4)
@@ -577,11 +595,8 @@ export const register: Register = on => {
     const branchSection =
       branchData === null || shown.length === 0 ? null : (
         <Box key="branches" flexDirection="column">
-          <Text dimColor>
-            Branches · {branchData.list.length}
-            {branchData.list.length > shown.length ? ` (newest ${shown.length})` : ''}
-          </Text>
-          {branchList.map(row => (
+          {header('Branches', `${branchData.list.length}${branchData.list.length > shown.length ? ` (newest ${shown.length})` : ''}`)}
+          {!folded.includes('Branches') && branchList.map(row => (
             <Box key={`b-${row.name}`} flexDirection="column">
               <Box alignItems="center" columnGap={1}>
                 <Box flexDirection="column" flexGrow={1} flexShrink={1}>
@@ -665,11 +680,8 @@ export const register: Register = on => {
     const section = (title: string, list: Phase[]) =>
       list.length === 0 ? null : (
         <Box key={title} flexDirection="column">
-          <Text dimColor>
-            {title} · {list.length}
-            {title === 'Finished' && reached.agents.length > 0 ? `   ×${reached.agents.length} agents` : ''}
-          </Text>
-          {isTerminal ? (
+          {header(title, `${list.length}${title === 'Finished' && reached.agents.length > 0 ? `   ×${reached.agents.length} agents` : ''}`)}
+          {folded.includes(title) ? null : isTerminal ? (
             termStack({ Box, Text }, list.map(row), columns)
           ) : (
             <Svg source={stackRows(list.map(row))} alt={`${title} phases: ${list.map(p => p.name).join(', ')}`} />

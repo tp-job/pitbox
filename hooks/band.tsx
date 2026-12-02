@@ -140,12 +140,36 @@ async function refreshCi($: EngineInterface, cwd: string, branch: string): Promi
 
   try {
     const ran = await $.process.run(
-      ['gh', 'run', 'list', '--branch', branch, '--limit', '1', '--json', 'workflowName,status,conclusion'],
+      ['gh', 'run', 'list', '--branch', branch, '--limit', '1', '--json', 'databaseId,workflowName,status,conclusion'],
       { cwd },
     )
-    const runs = ran.exitCode === 0 ? (JSON.parse(ran.stdout) as { workflowName: string; status: string; conclusion: string }[]) : []
-    const latest: CiInfo | null =
-      runs.length > 0 ? { workflow: runs[0].workflowName, status: runs[0].status, conclusion: runs[0].conclusion } : null
+    const runs =
+      ran.exitCode === 0
+        ? (JSON.parse(ran.stdout) as { databaseId: number; workflowName: string; status: string; conclusion: string }[])
+        : []
+    let latest: CiInfo | null = null
+
+    if (runs.length > 0) {
+      const run = runs[0]
+      latest = { workflow: run.workflowName, status: run.status, conclusion: run.conclusion }
+
+      // The run's jobs, so the ring can show how far along it is.
+      const jobs = await $.process.run(['gh', 'run', 'view', String(run.databaseId), '--json', 'jobs'], { cwd })
+
+      if (jobs.exitCode === 0) {
+        const list = (JSON.parse(jobs.stdout) as { jobs?: { status: string; conclusion: string }[] }).jobs ?? []
+        latest.jobsTotal = list.length
+        latest.jobsDone = list.filter(job => job.status === 'completed').length
+        latest.jobsFailed = list.filter(job => job.status === 'completed' && !['success', 'skipped', 'neutral'].includes(job.conclusion)).length
+      }
+    }
+
+    // The branch's pull request: the PR button shows its number and opens it.
+    const prRan = await $.process.run(['gh', 'pr', 'view', branch, '--json', 'number,url,state,isDraft'], { cwd })
+    const pr = prRan.exitCode === 0 ? (JSON.parse(prRan.stdout) as { number: number; url: string; state: string; isDraft: boolean }) : null
+
+    if (latest !== null) latest.pr = pr
+    else if (pr !== null) latest = { workflow: '', status: '', conclusion: '', pr }
     await update($, ci, () => latest)
   } catch {
     await update($, ci, () => null)
@@ -236,9 +260,10 @@ export async function bandComplete($: EngineInterface): Promise<void> {
 // hover group, so the surface reveals it while the pointer is over the button: no hook runs.
 function macroRow(
   $: EngineInterface,
-  ui: { Box: any; Button: any; Text: any },
+  ui: { Box: any; Button: any; Text: any; Link?: any },
+  pr: { number: number; url: string; state: string; isDraft: boolean } | null = null,
 ): { buttons: JSX.Element; hints: JSX.Element } {
-  const { Box, Button, Text } = ui
+  const { Box, Button, Text, Link } = ui
   const groups = (['band', 'git', 'work'] as const).map(group => MACROS.filter(macro => macro.group === group))
 
   const buttons = (
@@ -246,15 +271,25 @@ function macroRow(
       {groups.map((group, i) => (
         <Box key={`group-${i}`}>
           {i > 0 && <Text dimColor>{' │ '}</Text>}
-          {group.map(macro => (
-            <Button
-              key={macro.id}
-              label={macro.label}
-              hotkey={macro.key}
-              hover={{ scope: `pb-${macro.id}` }}
-              onPress={() => (macro.prompt === undefined ? refreshNow($) : $.prompt.submit({ text: macro.prompt, asUser: true }))}
-            />
-          ))}
+          {group.map(macro =>
+            macro.id === 'pr' && pr !== null ? (
+              // A link: the surface opens the pull request in the browser.
+              <Box key={macro.id} paddingX={1}>
+                <Link
+                  href={pr.url}
+                  label={`${macro.label} #${pr.number}${pr.isDraft ? ' draft' : pr.state === 'MERGED' ? ' merged' : pr.state === 'CLOSED' ? ' closed' : ''}`}
+                />
+              </Box>
+            ) : (
+              <Button
+                key={macro.id}
+                label={macro.label}
+                hotkey={macro.key}
+                hover={{ scope: `pb-${macro.id}` }}
+                onPress={() => (macro.prompt === undefined ? refreshNow($) : $.prompt.submit({ text: macro.prompt, asUser: true }))}
+              />
+            ),
+          )}
         </Box>
       ))}
     </Box>
@@ -312,8 +347,9 @@ export const register: Register = on => {
       return next(e)
     }
 
-    const { Box, Button, Svg, Text } = $.ui.resolve(e)
-    const macros = macroRow($, { Box, Button, Text })
+    const { Box, Button, Link, Svg, Text } = $.ui.resolve(e)
+    const prNow = (await read($, ci))?.pr ?? null
+    const macros = macroRow($, { Box, Button, Text, Link }, prNow)
 
     // The same facts on every surface: ring gauges, progress rows, then skills and buttons.
     {
@@ -332,6 +368,23 @@ export const register: Register = on => {
             icon: limit.kind === 'seven_day' ? 'calendar' : 'clock',
           })
         }
+      }
+
+      // CI as a ring: the share of the run's jobs that finished, colored by how they went.
+      if (build !== null && build.workflow !== '') {
+        const isDone = build.status === 'completed'
+        const isPass = isDone && build.conclusion === 'success'
+        const total = build.jobsTotal ?? 0
+        const doneJobs = build.jobsDone ?? (isDone ? total : 0)
+        const failed = (build.jobsFailed ?? 0) > 0 || (isDone && !isPass)
+        const percent = isDone ? 100 : total > 0 ? (doneJobs / total) * 100 : 50
+        const count = total > 0 ? ` ${doneJobs}/${total}` : ''
+        gauges.push({
+          percent,
+          icon: 'ci',
+          color: failed ? INK.red : isDone ? INK.green : INK.purple,
+          caption: `CI · ${build.workflow}${count} · ${!isDone ? 'running' : isPass ? 'passed' : build.conclusion}`,
+        })
       }
 
       const rows: BarRow[] = []
@@ -369,21 +422,6 @@ export const register: Register = on => {
         })
       }
 
-      if (build !== null) {
-        const isDone = build.status === 'completed'
-        const isPass = isDone && build.conclusion === 'success'
-        rows.push({
-          label: `CI · ${build.workflow}`,
-          mark: !isDone ? 'dot' : isPass ? 'tick' : 'bang',
-          fraction: isDone ? 1 : 0.5,
-          pillWord: !isDone ? 'Running' : isPass ? 'Done' : 'Failed',
-          pillCount: '',
-          pillIcon: !isDone ? undefined : isPass ? 'tick' : 'cross',
-          color: !isDone ? INK.purple : isPass ? INK.green : INK.red,
-          parts: 1,
-          right: !isDone ? build.status.replace(/_/g, ' ') : build.conclusion,
-        })
-      }
 
       // Under CI: the plan as one bar, as in the sidebar (the phase list stays there).
       const wholePlan = await currentPlan($)

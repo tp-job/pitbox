@@ -33,7 +33,7 @@ export function termGauges(ui: Ui, model: string, gauges: Gauge[]) {
       </Text>
       {gauges.map(g => (
         <Text key={g.caption}>
-          <Text color={meterColor(g.percent)}>{ring(g.percent)} </Text>
+          <Text color={g.color ?? meterColor(g.percent)}>{ring(g.percent)} </Text>
           <Text bold>{Math.round(g.percent)}%</Text>
           <Text color={INK.muted}> {g.caption}</Text>
         </Text>

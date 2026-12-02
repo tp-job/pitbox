@@ -26,6 +26,12 @@ export type CiInfo = {
   workflow: string
   status: string
   conclusion: string
+  /** The run's jobs: how many finished, and of those how many failed. */
+  jobsTotal?: number
+  jobsDone?: number
+  jobsFailed?: number
+  /** The open or latest pull request of the branch. */
+  pr?: { number: number; url: string; state: string; isDraft: boolean } | null
 }
 
 /** What the current (or last) turn reached for: skills, hub spokes opened, subagents. */
@@ -104,6 +110,7 @@ declare module 'claude-code' {
       branches: Shaped<Branches | null>
       switching: Shaped<string | null>
       isWorking: Shaped<boolean>
+      collapsed: Shaped<string[]>
     }
   }
 }
