@@ -460,14 +460,28 @@ export function overallRow(items: Phase[], project: string): BarRow {
   return {
     label: project,
     mark: current === undefined ? 'tick' : 'dot',
-    fraction: (done.length + doing.length * 0.5) / items.length,
+    fraction: done.length / items.length,
     pillWord: word,
-    pillCount: `${done.length + (doing.length > 0 ? 1 : 0)}/${items.length}`,
+    pillCount: `${done.length}/${items.length}`,
     pillIcon: current === undefined ? 'tick' : undefined,
     color: current === undefined ? INK.green : INK.purple,
     parts: items.length,
     right: `${Math.round((done.length / items.length) * 100)}%`,
   }
+}
+
+// Between turns nothing is running: a phase left open is paused, its clock stopped where the turn
+// ended, and it runs again from the next prompt.
+function pause(current: Plan | null, now: number): Plan | null {
+  if (current === null) return null
+
+  return { ...current, items: current.items.map(p => (p.status === 'doing' && p.endedAt === undefined ? { ...p, endedAt: now } : p)) }
+}
+
+function resume(current: Plan | null): Plan | null {
+  if (current === null) return null
+
+  return { ...current, items: current.items.map(p => (p.status === 'doing' ? { ...p, endedAt: undefined } : p)) }
 }
 
 // register.tsx hooks each of these events once for the whole plugin and calls both halves.
@@ -487,6 +501,7 @@ export async function sidebarStart($: EngineInterface): Promise<void> {
 
 export async function sidebarSubmit($: EngineInterface): Promise<void> {
   await update($, isWorking, () => true)
+  await update($, plan, resume)
   await update($, switching, () => null)
   await update($, used, () => NO_USE)
 }
@@ -495,6 +510,8 @@ export async function sidebarSubmit($: EngineInterface): Promise<void> {
 export async function sidebarComplete($: EngineInterface, answer: string, agentId: string | undefined): Promise<void> {
   if (agentId === undefined) {
     await update($, isWorking, () => false)
+    const now = await $.clock.now()
+    await update($, plan, current => pause(current, now))
   }
 
   if (agentId === undefined && typeof answer === 'string') {
@@ -653,19 +670,20 @@ export const register: Register = on => {
     const row = (p: Phase): StackRow => {
       const isDone = p.status === 'done'
       const isDoing = p.status === 'doing'
+      const isPaused = isDoing && p.endedAt !== undefined
       const time = spent(p)
 
       return {
         label: p.name,
         mark: isDone ? 'tick' : 'dot',
         fraction: isDone ? 1 : isDoing ? 0.5 : 0,
-        pillWord: isDone ? 'Done' : isDoing ? 'Running' : 'Waiting',
+        pillWord: isDone ? 'Done' : isPaused ? 'Paused' : isDoing ? 'Running' : 'Waiting',
         pillCount: (p.steps ?? []).length > 0 ? `${isDone ? p.steps?.length : 0}/${p.steps?.length}` : '',
         pillIcon: isDone ? 'tick' : undefined,
         color: isDone ? INK.green : isDoing ? INK.purple : '#4a505b',
         parts: Math.max(1, (p.steps ?? []).length),
         right: time === '' ? (isDone ? '100%' : isDoing ? '…' : '0%') : time,
-        status: { text: isDone ? 'done' : isDoing ? 'running' : 'waiting', color: isDone ? INK.green : isDoing ? INK.purple : INK.faint },
+        status: { text: isDone ? 'done' : isPaused ? 'paused' : isDoing ? 'running' : 'waiting', color: isDone ? INK.green : isDoing ? INK.purple : INK.faint },
         details: [p.branch === undefined ? '' : `⎇ ${p.branch}`, p.note ?? ''].filter(Boolean).join(' · ') || undefined,
         lines: isDone ? [] : p.steps,
         criteria: isDone ? undefined : p.criteria,

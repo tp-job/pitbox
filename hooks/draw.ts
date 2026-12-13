@@ -66,7 +66,7 @@ let serial = 0
 export function barRows(rows: BarRow[]): string {
   const rowH = 50
   const height = rows.length * rowH + 8
-  const x0 = 300
+  const x0 = 360
   const x1 = WIDTH - 150
   const span = x1 - x0
   const body: string[] = []
