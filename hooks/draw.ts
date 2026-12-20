@@ -232,7 +232,7 @@ export function statTiles(tiles: { label: string; value: string }[]): string {
     const x = i * (w + gap)
 
     return (
-      `<rect x="${x + 1}" y="1" width="${w - 2}" height="66" rx="10" fill="${INK.track}" stroke="#3a3f48"/>` +
+      `<rect x="${x + 1}" y="1" width="${w - 2}" height="66" rx="10" fill="${INK.track}" stroke="#30353e"/>` +
       `<text x="${x + 12}" y="25" font-size="13" fill="${INK.muted}">${esc(t.label)}</text>` +
       `<text x="${x + 12}" y="52" font-size="18" font-weight="700" fill="${INK.text}">${esc(clip(t.value, 18, w - 22))}</text>`
     )
@@ -407,8 +407,8 @@ export function branchRows(rows: BranchRow[], nowMs: number): string {
   for (const row of rows) {
     const mid = y + 18
 
-    // The current branch is lit like the app sidebar's selected session: a neutral rounded row.
-    if (row.isCurrent) body.push(`<rect x="0" y="${y + 2}" width="${SIDE}" height="${rowH - 6}" rx="8" fill="#2c2f35"/>`)
+    // The current branch is lit one soft step above the pane, in the theme's own blue-gray.
+    if (row.isCurrent) body.push(`<rect x="0" y="${y + 2}" width="${SIDE}" height="${rowH - 6}" rx="8" fill="${INK.track}" fill-opacity="0.75"/>`)
     body.push(
       row.isCurrent
         ? `<circle cx="14" cy="${mid}" r="5" fill="${INK.purple}"/>`
