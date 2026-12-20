@@ -12,6 +12,9 @@ const REFRESH_MS = 15_000
 // The ground a terminal pane is painted with, the dark of the band beside it; the engine's own
 // pane color is a lighter blue.
 const TERM_GROUND = '#282c34'
+// The Claude app's left sidebar: its ground and a soft edge one step lighter.
+const SIDEBAR_GROUND = '#1b1e24'
+const SIDEBAR_EDGE = '#2a2e35'
 
 // Change a tag when the shape it guards changes: it declines what an earlier version stored.
 const snapshot = atom({ plugin: 'pitbox', key: 'snapshot' } as const, null, { shape: 'snapshot-2' })
@@ -597,7 +600,17 @@ export const register: Register = on => {
           {body}
         </Box>
       ) : (
-        body
+        // On desktop the body sits on the app sidebar's own ground, as one rounded card.
+        <Box
+          flexDirection="column"
+          backgroundColor={SIDEBAR_GROUND}
+          borderStyle="round"
+          borderColor={SIDEBAR_EDGE}
+          paddingX={1}
+          paddingY={1}
+        >
+          {body}
+        </Box>
       )
     const branchList: BranchRow[] =
       branchData === null

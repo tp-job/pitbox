@@ -407,7 +407,8 @@ export function branchRows(rows: BranchRow[], nowMs: number): string {
   for (const row of rows) {
     const mid = y + 18
 
-    if (row.isCurrent) body.push(`<rect x="0" y="${y + 2}" width="${SIDE}" height="${rowH - 6}" rx="10" fill="${INK.track}"/>`)
+    // The current branch is lit like the app sidebar's selected session: a neutral rounded row.
+    if (row.isCurrent) body.push(`<rect x="0" y="${y + 2}" width="${SIDE}" height="${rowH - 6}" rx="8" fill="#2c2f35"/>`)
     body.push(
       row.isCurrent
         ? `<circle cx="14" cy="${mid}" r="5" fill="${INK.purple}"/>`
