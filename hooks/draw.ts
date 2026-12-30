@@ -3,7 +3,7 @@
 // (an SVG cannot read theme keys), tuned for dark themes.
 
 export const INK = {
-  track: '#2a2e36',
+  track: '#2e2e2e',
   text: '#e6e9ef',
   muted: '#9aa3b2',
   faint: '#5c6370',
@@ -182,7 +182,7 @@ export function gaugeRow(model: string, gauges: Gauge[]): string {
 
     body.push(
       `<circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="${INK.track}"/>`,
-      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3a3f48" stroke-width="3.2"/>`,
+      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#424242" stroke-width="3.2"/>`,
       `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" ` +
         `stroke-dasharray="${((length * pct) / 100).toFixed(1)} ${length.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`,
       iconPath(g.icon, cx, cy),
@@ -232,7 +232,7 @@ export function statTiles(tiles: { label: string; value: string }[]): string {
     const x = i * (w + gap)
 
     return (
-      `<rect x="${x + 1}" y="1" width="${w - 2}" height="66" rx="10" fill="${INK.track}" stroke="#30353e"/>` +
+      `<rect x="${x + 1}" y="1" width="${w - 2}" height="66" rx="10" fill="${INK.track}" stroke="#383838"/>` +
       `<text x="${x + 12}" y="25" font-size="13" fill="${INK.muted}">${esc(t.label)}</text>` +
       `<text x="${x + 12}" y="52" font-size="18" font-weight="700" fill="${INK.text}">${esc(clip(t.value, 18, w - 22))}</text>`
     )
@@ -407,7 +407,7 @@ export function branchRows(rows: BranchRow[], nowMs: number): string {
   for (const row of rows) {
     const mid = y + 18
 
-    // The current branch is lit one soft step above the pane, in the theme's own blue-gray.
+    // The current branch is lit one soft step above the pane, in the same neutral gray as the tiles.
     if (row.isCurrent) body.push(`<rect x="0" y="${y + 2}" width="${SIDE}" height="${rowH - 6}" rx="8" fill="${INK.track}" fill-opacity="0.75"/>`)
     body.push(
       row.isCurrent
