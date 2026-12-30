@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Color, EngineInterface, Register } from 'claude-code'
 
-import { branchRows, INK, stackRows, statTiles } from './draw'
+import { branchRows, INK, slotWidth, stackRows, statTiles } from './draw'
 import type { BarRow, BranchRow, StackRow } from './draw'
 import { termBranches, termStack, termTiles } from './term'
 import type { BranchInfo, Branches, Phase, Plan, Snapshot, Used } from '../types'
@@ -9,6 +9,8 @@ import type { BranchInfo, Branches, Phase, Plan, Snapshot, Used } from '../types
 const PANE = 'pitbox'
 const TITLE = 'Pitbox'
 const REFRESH_MS = 15_000
+// What the switch button beside a branch takes, in CSS pixels, with its gap.
+const SWITCH_WIDTH = 48
 // The ground a terminal pane is painted with, the dark of the band beside it; the engine's own
 // pane color is a lighter blue.
 const TERM_GROUND = '#282c34'
@@ -413,7 +415,7 @@ function branchChips(b: BranchInfo, defaultBranch: string): BranchRow['chips'] {
   const chips: BranchRow['chips'] = []
 
   if (b.name === defaultBranch) chips.push({ text: 'default', color: INK.blue })
-  if (b.upstream === '') chips.push({ text: 'local only', color: INK.faint })
+  if (b.upstream === '') chips.push({ text: 'local only', color: INK.muted })
   else if (b.isGone) chips.push({ text: 'remote deleted', color: INK.red })
   else if (b.ahead === 0 && b.behind === 0) chips.push({ text: 'in sync', color: INK.green })
   if (b.ahead > 0) chips.push({ text: `↑${b.ahead} to push`, color: INK.purple })
@@ -422,7 +424,7 @@ function branchChips(b: BranchInfo, defaultBranch: string): BranchRow['chips'] {
 
   if (b.pr !== null) {
     const state = b.pr.isDraft && b.pr.state === 'OPEN' ? 'draft' : b.pr.state.toLowerCase()
-    const color = state === 'open' ? INK.green : state === 'merged' ? INK.purple : state === 'draft' ? INK.faint : INK.red
+    const color = state === 'open' ? INK.green : state === 'merged' ? INK.purple : state === 'draft' ? INK.muted : INK.red
     chips.push({ text: `PR #${b.pr.number} ${state}`, color })
   }
 
@@ -582,6 +584,7 @@ export const register: Register = on => {
     )
     const shown = (branchData?.list ?? []).slice(0, 12)
     const isTerminal = e.surface === 'terminal'
+    const width = slotWidth(e.props.bodyColumns, 400, 260)
     const columns = Math.max(24, (e.props.bodyColumns ?? 44) - 4)
     // In a terminal the whole body sits on one ground, filled to the pane's height.
     const grounded = (body: JSX.Element) =>
@@ -620,7 +623,7 @@ export const register: Register = on => {
                   {isTerminal ? (
                     termBranches({ Box, Text }, [row], now)
                   ) : (
-                    <Svg source={branchRows([row], now)} alt={`Branch ${row.name}`} />
+                    <Svg source={branchRows([row], now, row.isCurrent ? width : width - SWITCH_WIDTH)} alt={`Branch ${row.name}`} />
                   )}
                 </Box>
                 {!row.isCurrent && (
@@ -683,7 +686,7 @@ export const register: Register = on => {
         color: isDone ? INK.green : isDoing ? INK.purple : '#4a505b',
         parts: Math.max(1, (p.steps ?? []).length),
         right: time === '' ? (isDone ? '100%' : isDoing ? '…' : '0%') : time,
-        status: { text: isDone ? 'done' : isPaused ? 'paused' : isDoing ? 'running' : 'waiting', color: isDone ? INK.green : isDoing ? INK.purple : INK.faint },
+        status: { text: isDone ? 'done' : isPaused ? 'paused' : isDoing ? 'running' : 'waiting', color: isDone ? INK.green : isDoing ? INK.purple : INK.muted },
         details: [p.branch === undefined ? '' : `⎇ ${p.branch}`, p.note ?? ''].filter(Boolean).join(' · ') || undefined,
         lines: isDone ? [] : p.steps,
         criteria: isDone ? undefined : p.criteria,
@@ -702,7 +705,7 @@ export const register: Register = on => {
           {folded.includes(title) ? null : isTerminal ? (
             termStack({ Box, Text }, list.map(row), columns)
           ) : (
-            <Svg source={stackRows(list.map(row))} alt={`${title} phases: ${list.map(p => p.name).join(', ')}`} />
+            <Svg source={stackRows(list.map(row), width)} alt={`${title} phases: ${list.map(p => p.name).join(', ')}`} />
           )}
         </Box>
       )
@@ -713,11 +716,11 @@ export const register: Register = on => {
           <Text dimColor>Phases · {source} </Text>
           <Button key="refresh" label={isTerminal ? 'refresh' : '↻'} hotkey="r" plain={isTerminal ? true : undefined} onPress={() => refresh($)} />
         </Box>
-        {isTerminal ? termTiles({ Box, Text }, tiles) : <Svg source={statTiles(tiles)} alt="Cost, tokens and time" />}
+        {isTerminal ? termTiles({ Box, Text }, tiles) : <Svg source={statTiles(tiles, width)} alt="Cost, tokens and time" />}
         {isTerminal ? (
           termStack({ Box, Text }, [overall], columns)
         ) : (
-          <Svg source={stackRows([overall])} alt={`${overall.label}: ${overall.pillWord} ${overall.pillCount}`} />
+          <Svg source={stackRows([overall], width)} alt={`${overall.label}: ${overall.pillWord} ${overall.pillCount}`} />
         )}
         {section('Running', doing)}
         {section('Waiting', waiting)}

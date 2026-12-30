@@ -1,12 +1,12 @@
 # Pitbox
 
-A pit wall for Claude Code in the Claude desktop app. It shows how the session is going while you work: what model and how much of your limits, which skills fired, the state of the repo, and how far along Claude's plan is.
+A pit wall for Claude Code in the Claude desktop app. It shows how the session is going while you work: how much of your context and limits are used (and, in a terminal, which model), which skills fired, the state of the repo, and how far along Claude's plan is.
 
 It has two parts.
 
 ## The band above the prompt
 
-In the desktop and mobile apps: ring gauges for context and usage (with the time to each reset), a CI ring (the share of the latest run's jobs that finished: purple running, green passed, red failed), then dotted progress rows with a status pill for evals (or the branch), and under them the plan as one bar (the phase list stays in the sidebar). The terminal gets the same as plain colored text.
+In the desktop and mobile apps: a CI ring (the share of the latest run's jobs that finished: purple running, green passed, red failed), then ring gauges for context and usage (with the time to each reset), then dotted progress rows with a status pill for evals (or the branch), and under them the plan as one bar (the phase list stays in the sidebar). The terminal gets the same as plain colored text.
 
 | Line | Shows |
 | --- | --- |

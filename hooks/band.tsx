@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Color, EngineInterface, Register } from 'claude-code'
 
-import { barRows, gaugeRow, INK, timeLeft } from './draw'
+import { barRows, gaugeRow, INK, slotWidth, timeLeft } from './draw'
 import type { BarRow, Gauge } from './draw'
 import { currentPlan, overallRow } from './sidebar'
 import { termGauges, termRows } from './term'
@@ -267,7 +267,7 @@ function macroRow(
   const groups = (['band', 'git', 'work'] as const).map(group => MACROS.filter(macro => macro.group === group))
 
   const buttons = (
-    <Box>
+    <Box flexWrap="wrap" rowGap={1}>
       {groups.map((group, i) => (
         <Box key={`group-${i}`}>
           {i > 0 && <Text dimColor>{' │ '}</Text>}
@@ -446,11 +446,16 @@ export const register: Register = on => {
       const model = live === null ? '' : shortModel(live.model)
 
       if (e.surface === 'desktop' || e.surface === 'mobile') {
+        const width = slotWidth(e.props.bodyColumns, 900, 300)
+
+        // CI leads the meters.
+        const meters = [...gauges.filter(g => g.icon === 'ci'), ...gauges.filter(g => g.icon !== 'ci')]
+
         return (
           <Box flexDirection="column">
-            {live !== null && <Svg source={gaugeRow(model, gauges)} alt={`${model} usage meters`} />}
-            {rows.length > 0 && <Svg source={barRows(rows)} alt="Evals, CI and plan progress" />}
-            <Box justifyContent="space-between">
+            {meters.length > 0 && <Svg source={gaugeRow(meters, width)} alt="CI and usage meters" />}
+            {rows.length > 0 && <Svg source={barRows(rows, width)} alt="Evals, CI and plan progress" />}
+            <Box flexWrap="wrap" justifyContent="space-between" columnGap={2}>
               <Text>
               {joinGroups(skills).map((part, i) => (
                 <Text key={String(i)} color={part.color} dimColor={part.dim} weight={part.bold ? 'semibold' : undefined}>
